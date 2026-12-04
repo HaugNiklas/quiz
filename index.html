@@ -118,8 +118,10 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .lt2{display:grid;gap:10px;margin-top:14px}
 .lt2 div{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px 16px;font:800 clamp(18px,2vw,24px) Inter}
 .lt2 div.ok{border-color:var(--ok)}
-.lt2 span{font:600 15px Inter;color:var(--mute);white-space:nowrap}
-.lt2 div.ok span{color:var(--ok)}
+.lt2 .lnm{font:800 clamp(18px,2vw,24px) Inter;color:var(--ink);white-space:normal}
+.lt2 .lct{font:600 15px Inter;color:var(--mute);white-space:nowrap}
+.lt2 .lct b{font:400 clamp(30px,3.4vw,44px) Anton,sans-serif;margin-right:6px;vertical-align:-4px}
+.lt2 div.ok .lct{color:var(--ok)}
 </style>
 <section class="screen" id="s-lobby">
   <div class="lgrid">
@@ -634,7 +636,7 @@ function drawLobby(){
 function drawChip(){const c=$("joinChip");if(!c)return;c.hidden=!room||!isHost;if(room)c.textContent=`Mitspielen: Code ${code} · ${phoneTotal()} Handys`}
 function drawLobbyScreen(){
   drawLobby();
-  $("lteams").innerHTML=S.teams.map((t,i)=>{const n=phones[i]||0;return `<div class="${n?"ok":""}">${esc(t.n)}<span>${n?`✓ ${n} Handy${n>1?"s":""}`:"wartet …"}</span></div>`}).join("");
+  $("lteams").innerHTML=S.teams.map((t,i)=>{const n=phones[i]||0;return `<div class="${n?"ok":""}"><span class="lnm">${esc(t.n)}</span><span class="lct"><b>${n}</b> Handy${n===1?"":"s"}</span></div>`}).join("")+`<p class="lbl" style="margin:4px 0 0">Gesamt: ${phoneTotal()} Handy${phoneTotal()===1?"":"s"} verbunden</p>`;
   drawScore();
 }
 $("goR1").onclick=()=>{S.r=S.done.length?S.r:0;S.phase="teaser";S.au=null;save();render()};
