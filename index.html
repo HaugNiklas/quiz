@@ -101,7 +101,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
         <li><b>Bieten:</b> mündliche Auktion in 50-€-Schritten. Das Höchstgebot darf antworten.</li>
         <li><b>Prüfung:</b> Frage wird aufgedeckt, ein Sprecher antwortet frei.</li>
         <li><b>Richtig:</b> Das Team gewinnt den Aufschlag (Gebot × Prozent minus Gebot).</li>
-        <li><b>Falsch:</b> Das Gebot ist weg. Die anderen Teams dürfen per Buzzer abstauben: Wer zuerst buzzert, antwortet. Richtig = die Hälfte des möglichen Gewinns, falsch = ein Viertel davon Minus (jeweils auf 5 € gerundet), dann ist das nächste Team dran.</li>
+        <li><b>Falsch:</b> Das Gebot ist weg. Die anderen Teams dürfen per Buzzer abstauben: Wer zuerst buzzert, antwortet. Richtig = die Hälfte vom möglichen Gewinn, falsch = ein Viertel davon Minus (auf 5 € gerundet), dann ist das nächste Team dran.</li>
       </ol>
       <div class="rules">
         <div class="Leicht">Leicht<b>120 %</b></div>
@@ -218,7 +218,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
   <div class="panel">
     <div class="qhead">
       <div class="row"><span class="pill" id="qDiff"></span><b id="qMeta"></b></div>
-      <div class="row"><button class="ghost" id="tMinus" title="Antwortzeit 15 s kürzer, gilt auch für die nächsten Runden">−15 s</button><div id="timer"></div><button class="ghost" id="tPlus" title="Antwortzeit 15 s länger, gilt auch für die nächsten Runden">+15 s</button><button class="ghost" id="tRestart" title="Timer neu starten">↻</button></div>
+      <div class="row"><button class="ghost" id="tMinus" title="Antwortzeit 15 s kürzer, gilt auch für die nächsten Runden">−15 s</button><div id="timer"></div><button class="ghost" id="tPlus" title="Antwortzeit 15 s länger, gilt auch für die nächsten Runden">+15 s</button><button class="ghost" id="tPause" title="Timer anhalten / weiter (Leertaste)">⏸ Stopp</button><button class="ghost" id="tRestart" title="Timer neu starten">↻</button></div>
     </div>
     <p class="q" id="qText"></p>
     <div id="qExtra"></div>
@@ -484,21 +484,33 @@ function drawQuestion(){
 function solHtml(r){return `<h3>Musterlösung</h3><ul>${r.s.map(x=>`<li>${x}</li>`).join("")}</ul><div class="vid"><b>Aus dem Video:</b> ${r.v}</div>`}
 function stopTimer(){}
 let qLast=null;
-function startQ(){const rd=(S.tread==null?15:S.tread)*1000;S.qRead=Date.now()+rd;S.qEnds=S.qRead+S.tlim*1000;S.qUp=false;save();broadcast()}
+function startQ(){const rd=(S.tread==null?15:S.tread)*1000;S.qRead=Date.now()+rd;S.qEnds=S.qRead+S.tlim*1000;S.qUp=false;S.qPause=null;save();broadcast()}
+function togglePause(){
+  if(!S||S.phase!=="question"||!S.qEnds)return;
+  const now=Date.now();
+  if(S.qPause){S.qRead=now+S.qPause.r;S.qEnds=now+S.qPause.e;S.qPause=null}
+  else S.qPause={r:Math.max(0,(S.qRead||0)-now),e:Math.max(0,S.qEnds-now)};
+  save();qTick();broadcast();
+}
+$("tPause").onclick=togglePause;
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&isHost&&S&&S.phase==="question"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="BUTTON"){e.preventDefault();togglePause()}});
 function qTick(){
   if(!S||S.phase!=="question"||!S.qEnds)return;
-  const el=$("timer"),now=Date.now();
+  const el=$("timer"),P=S.qPause,now=P?0:Date.now(),qR=P?P.r:S.qRead,qE=P?P.e:S.qEnds;
+  $("tPause").textContent=P?"▶ Weiter":"⏸ Stopp";
   $("tlimInfo").textContent=`Lesezeit ${S.tread==null?15:S.tread} s, dann Antwortzeit ${S.tlim} s`;
-  if(S.qRead&&now<S.qRead){const r=Math.ceil((S.qRead-now)/1000);el.textContent="Lesen "+r;el.className="read";return}
-  const left=Math.max(0,Math.ceil((S.qEnds-now)/1000));
-  el.textContent=left>0?`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`:"Zeit!";
-  el.className=left<=10?"low":"";
+  if(qR&&now<qR){const r=Math.ceil((qR-now)/1000);el.textContent=(P?"⏸ ":"")+"Lesen "+r;el.className="read";return}
+  const left=Math.max(0,Math.ceil((qE-now)/1000));
+  el.textContent=(P?"⏸ ":"")+(left>0?`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`:"Zeit!");
+  el.className=P?"read":left<=10?"low":"";
+  if(P)return;
   if(left!==qLast){qLast=left;if(left>0&&left<=5)snd("tick");if(left===0&&!S.qUp){S.qUp=true;save();snd("timeup")}}
 }
 setInterval(()=>{if(isHost)qTick()},250);
 function adjT(d){
   S.tlim=Math.max(15,S.tlim+d);
-  if(S.qEnds)S.qEnds=Math.max(Date.now(),S.qEnds+d*1000);
+  if(S.qPause)S.qPause.e=Math.max(0,S.qPause.e+d*1000);
+  else if(S.qEnds)S.qEnds=Math.max(Date.now(),S.qEnds+d*1000);
   if(S.qEnds>Date.now())S.qUp=false;
   save();qTick();broadcast();
 }
@@ -535,7 +547,7 @@ const stealLoss=()=>Math.round(fullGain()*0.25/5)*5;
 function curBuzz(){const B=S.buzz;return B?B.order.find(t=>!B.res[t]):undefined}
 function drawSteal(){
   const B=S.buzz||(S.buzz={id:"",order:[],res:{}}),g=stealGain(),l=stealLoss(),cur=curBuzz();
-  $("stealInfo").innerHTML=`${esc(S.teams[S.bidder].n)} verliert ${eur(S.bid)}.<br>Wer zuerst buzzert, darf antworten: richtig +${eur(g)}, falsch −${eur(l)}.<br><span class="lbl">Möglicher Gewinn war ${eur(fullGain())}: Abstauben bringt die Hälfte, ein Fehler kostet ein Viertel.</span>`;
+  $("stealInfo").innerHTML=`${esc(S.teams[S.bidder].n)} verliert ${eur(S.bid)}.<br>Wer zuerst buzzert, darf antworten: richtig +${eur(g)}, falsch −${eur(l)}.<br><span class="lbl">Hälfte bzw. Viertel vom möglichen Gewinn (${eur(fullGain())})</span>`;
   $("buzzList").innerHTML=B.order.length?B.order.map((t,k)=>{
     const r=B.res[t],isCur=t===cur;
     return `<div class="bitem ${isCur?"cur":""} ${r||""}"><b>${k+1}. ${esc(S.teams[t].n)}</b>${isCur?`<span class="row"><button class="okb" data-bok="${t}">✓ Richtig</button><button class="badb" data-bbad="${t}">✗ Falsch</button></span>`:`<span class="st">${r==="ok"?"richtig +"+eur(g):r==="bad"?"falsch −"+eur(Math.abs(B.d&&B.d[t]||l)):"wartet"}</span>`}</div>`;
@@ -684,7 +696,7 @@ function broadcast(){
     st={ph:S.phase,r:S.r,n:R.length,c:r.c,d:r.d,teams:S.teams.map(t=>({n:t.n.slice(0,40),m:t.m})),bidder:S.bidder==null?-1:S.bidder,bid:S.bid,
       au:A?{open:!!A.open,high:A.high,leader:A.leader==null?-1:A.leader,endsS:A.ends+off,id:A.id||""}:null,
       q:S.phase==="question"?r.q:"",
-      qEndsS:S.phase==="question"&&S.qEnds?S.qEnds+off:0,qReadS:S.phase==="question"&&S.qRead?S.qRead+off:0,
+      qEndsS:S.phase==="question"&&S.qEnds?S.qEnds+off:0,qReadS:S.phase==="question"&&S.qRead?S.qRead+off:0,qPause:S.phase==="question"&&S.qPause?{r:S.qPause.r,e:S.qPause.e}:null,
       buzz:S.phase==="steal"&&S.buzz?{id:S.buzz.id,order:S.buzz.order.length?S.buzz.order:[-1],res:S.buzz.order.map(t=>S.buzz.res[t]||"-"),g:stealGain(),l:stealLoss()}:null,res:S.phase==="result"?$("rHead").textContent+" "+$("rText").textContent:"",
       at:firebase.database.ServerValue.TIMESTAMP};
   }
@@ -766,7 +778,7 @@ function initPlayer(c){
     if(v.bidder===-1)v.bidder=null;
     PS=v;drawPlayer();
   },()=>{$("pStatus").textContent="Kein Zugriff auf den Raum. Datenbank-Regeln prüfen."});
-  setInterval(()=>{if(PS&&PS.au&&PS.au.open)drawCount();const q=$("pQT");if(q&&PS&&PS.qEndsS){const n=Date.now()+off;if(PS.qReadS&&n<PS.qReadS){q.textContent="Lesen "+Math.ceil((PS.qReadS-n)/1000)+" s"}else{const l=Math.max(0,Math.ceil((PS.qEndsS-n)/1000));q.textContent=l?l+" s":"Zeit!"}}},250);
+  setInterval(()=>{if(PS&&PS.au&&PS.au.open)drawCount();const q=$("pQT");if(q&&PS&&PS.qPause){const z=PS.qPause;q.textContent=z.r>0?"⏸ Lesen "+Math.ceil(z.r/1000)+" s":"⏸ "+Math.ceil(z.e/1000)+" s"}else if(q&&PS&&PS.qEndsS){const n=Date.now()+off;if(PS.qReadS&&n<PS.qReadS){q.textContent="Lesen "+Math.ceil((PS.qReadS-n)/1000)+" s"}else{const l=Math.max(0,Math.ceil((PS.qEndsS-n)/1000));q.textContent=l?l+" s":"Zeit!"}}},250);
 }
 function drawCount(){const el=$("pCount");if(!el)return;const l=Math.max(0,Math.ceil((PS.au.endsS-(Date.now()+off))/1000));el.textContent=l+" s"}
 function drawPlayer(){
