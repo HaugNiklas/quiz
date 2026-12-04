@@ -45,6 +45,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .hdrR{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-left:auto}
 .tm.pot{background:transparent;border:2px dashed var(--gold);color:var(--gold)}
 .tm.pot.bump{animation:bump .7s ease-out}@keyframes bump{40%{transform:scale(1.18)}}
+#joinChip.warn{background:var(--bad)!important}
 #joinChip{background:rgba(255,255,255,.12);border-radius:10px;padding:5px 12px;font:800 15px Inter;white-space:nowrap}
 #sndB{color:#fff;border-color:rgba(255,255,255,.4);font-size:13px;min-height:32px;padding:4px 12px}
 #top h1{flex:none}#score{flex:1 1 auto;justify-content:center}
@@ -80,7 +81,8 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .sets label{display:grid;gap:4px}.sets input{width:100%;max-width:110px}
 @media(max-width:600px){.sets{grid-template-columns:minmax(0,1fr)}}
 #teams input{flex:1 1 220px}
-.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px;text-align:center}
+.Fin{background:var(--gold);color:#0c1a2e}
+.rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px;text-align:center}
 .rules div{border-radius:12px;padding:12px 6px}
 .rules b{display:block;font:400 34px Anton,sans-serif}.rules small{display:block;font-weight:700;font-size:14px}
 </style>
@@ -111,13 +113,13 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
         <li><b>Prüfung:</b> Die Frage wird aufgedeckt. Nach der Lesezeit läuft die Antwortzeit, ein Sprecher antwortet frei.</li>
         <li><b>Richtig:</b> Das Team gewinnt den Aufschlag (Gebot × Prozent minus Gebot).</li>
         <li><b>Falsch:</b> Das Gebot ist weg. Die anderen Teams dürfen per Buzzer abstauben: Wer zuerst buzzert, antwortet. Richtig = die Hälfte vom möglichen Gewinn, falsch = ein Viertel davon Minus (auf 5 € gerundet), dann ist das nächste Team dran.</li>
-        <li><b>Jackpot:</b> Alles, was durch falsche Antworten verloren geht, landet im Jackpot. Wer das Finale (Runde 11) richtig beantwortet, bekommt ihn obendrauf.</li>
-        <li><b>Rettungsschirm:</b> Fällt ein Team unter 100 €, bekommt es einmal pro Spiel 200 € geschenkt.</li>
+        <li><b>Finale:</b> Die letzte Runde zählt 400 %.</li>
       </ol>
       <div class="rules">
         <div class="Leicht">Leicht<b>150 %</b></div>
         <div class="Mittel">Mittel<b>200 %</b></div>
-        <div class="Schwer">Schwer<b>300 %</b></div>
+        <div class="Schwer">Schwer<b>250 %</b></div>
+        <div class="Fin">Finale<b>400 %</b></div>
       </div>
       <div class="mt" style="border-top:1px solid var(--line);padding-top:14px">
         <div class="lbl">Du bist ein Team-Handy? Raumcode vom Beamer eingeben:</div>
@@ -140,6 +142,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .lt2 .lct{font:600 15px Inter;color:var(--mute);white-space:nowrap}
 .lt2 .lct b{font:400 clamp(30px,3.4vw,44px) Anton,sans-serif;margin-right:6px;vertical-align:-4px}
 .lt2 div.ok .lct{color:var(--ok)}
+.oldw{background:var(--bad);color:#fff;border-radius:10px;padding:10px 14px;font-weight:800;margin:10px 0 0}
 </style>
 <section class="screen" id="s-lobby">
   <div class="lgrid">
@@ -354,9 +357,11 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script>
 {
-const M={Leicht:1.5,Mittel:2,Schwer:3};
+const M={Leicht:1.5,Mittel:2,Schwer:2.5};
 const MIN={Leicht:50,Mittel:50,Schwer:50};
 const RESCUE_BELOW=100,RESCUE_AMT=200;
+const JACKPOT=false,RESCUE=false,FIN_MUL=4;
+const mul=r=>r.fin?FIN_MUL:M[r.d];
 const R=[
 {c:"TCO vs. LCC",d:"Mittel",q:"Wann nutzt ein Einkäufer eher TCO und wann eher LCC? Nennt das entscheidende Kriterium.",
  s:["Entscheidend ist, wo die Kosten im Verhältnis zum Einstandspreis hoch sind.","<b>TCO:</b> Kosten vor und durch die Beschaffung sind hoch (Lieferanten suchen, auswählen, qualifizieren), Betriebskosten kaum. Beispiel: direkter Einkauf, Komponenten.","<b>LCC:</b> Kosten im Betrieb sind im Verhältnis zum Einstandspreis sehr hoch. Beispiel: Investitionsgüter, Produktionsanlagen."],
@@ -409,7 +414,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const eur=n=>new Intl.NumberFormat("de-DE").format(Math.round(n))+" €";
 const KEY="bfw-quiz-v1";
-const VER="16";
+const VER="19";
 let S=null,hist=[],tick=null,tLeft=0;
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify({S,hist}))}catch(e){}}
@@ -460,19 +465,20 @@ function clampBid(){
 }
 let lastPot=0;
 function potCard(){
-  const p=S&&isHost?(S.pot||0):0;if(!p){lastPot=0;return""}
+  const p=JACKPOT&&S&&isHost?(S.pot||0):0;if(!p){lastPot=0;return""}
   const bump=p!==lastPot;lastPot=p;
   return `<div class="tm pot${bump?" bump":""}"><span>Jackpot</span><b>${eur(p)}</b></div>`;
 }
 function applyRescue(deltas,list){
+  if(!RESCUE)return;
   S.teams.forEach((t,i)=>{if(t.m<RESCUE_BELOW&&!t.rs){t.m+=RESCUE_AMT;t.rs=true;deltas[i]+=RESCUE_AMT;list.push(i)}});
 }
 function drawTeaser(){
-  const r=R[S.r],m=M[r.d];
-  $("tProg").textContent=`Runde ${S.r+1} von ${R.length}`+(r.fin?` · FINALE: Wer richtig antwortet, bekommt zusätzlich den Jackpot (${eur(S.pot||0)})`:"");
+  const r=R[S.r],m=mul(r);
+  $("tProg").textContent=`Runde ${S.r+1} von ${R.length}`+(r.fin?` · FINALE: Diese Runde zählt ${Math.round(FIN_MUL*100)} %!`:"");
   $("tRnd").textContent=`Runde ${S.r+1}`;
   $("tCat").textContent="Kategorie: "+r.c;
-  $("tDiff").className="pill "+r.d;$("tDiff").textContent=`${r.d} · ${Math.round(m*100)} %`;
+  $("tDiff").className="pill "+(r.fin?"Fin":r.d);$("tDiff").textContent=`${r.fin?"Finale":r.d} · ${Math.round(m*100)} %`;
   $("bidTeams").innerHTML=S.teams.map((t,i)=>`<button data-t="${i}" class="${S.bidder===i?"sel":""}" ${t.m<minBid()?"disabled":""}>${esc(t.n)}</button>`).join("");
   if(S.bidder!=null)clampBid();else S.bid=Math.max(+S.bid||0,minBid());
   $("bid").value=S.bid;
@@ -501,7 +507,7 @@ $("reveal").onclick=()=>{S.phase="question";S.qEnds=null;save();render()};
 /* ---------- Frage ---------- */
 function drawQuestion(){
   const r=R[S.r],t=S.teams[S.bidder];
-  $("qDiff").className="pill "+r.d;$("qDiff").textContent=`${r.d} · ${Math.round(M[r.d]*100)} %`;
+  $("qDiff").className="pill "+(r.fin?"Fin":r.d);$("qDiff").textContent=`${r.fin?"Finale":r.d} · ${Math.round(mul(r)*100)} %`;
   $("qMeta").textContent=`Runde ${S.r+1} · ${t.n} antwortet für ${eur(S.bid)}`;
   $("qText").textContent=r.q;$("qText").classList.toggle("sm",!!r.x);
   $("qExtra").innerHTML=r.x||"";
@@ -549,13 +555,13 @@ $("tRestart").onclick=()=>{startQ();qTick()};
 
 function snapshot(){hist.push(JSON.stringify(S))}
 function finish(winIdx,steal){
-  const r=R[S.r],m=M[r.d],gain=Math.round(S.bid*(m-1));
+  const r=R[S.r],m=mul(r),gain=Math.round(S.bid*(m-1));
   snapshot();
   const deltas=S.teams.map(()=>0);
   deltas[winIdx]=gain;
   S.teams.forEach((t,i)=>t.m+=deltas[i]);
   let jack=null;
-  if(r.fin&&(S.pot||0)>0){jack={t:winIdx,a:S.pot};S.teams[winIdx].m+=S.pot;deltas[winIdx]+=S.pot;S.pot=0}
+  if(JACKPOT&&r.fin&&(S.pot||0)>0){jack={t:winIdx,a:S.pot};S.teams[winIdx].m+=S.pot;deltas[winIdx]+=S.pot;S.pot=0}
   const rescue=[];applyRescue(deltas,rescue);
   if(!S.done.includes(S.r))S.done.push(S.r);
   S.last={deltas,right:true,gain,bid:S.bid,bidder:S.bidder,r:S.r,jack,rescue};
@@ -567,14 +573,14 @@ $("wrong").onclick=()=>{
   snd("wrong");S.qEnds=null;
   snapshot();
   S.teams[S.bidder].m-=S.bid;
-  S.pot=(S.pot||0)+S.bid;
+  if(JACKPOT)S.pot=(S.pot||0)+S.bid;
   S.phase="steal";S.buzz={id:Math.random().toString(36).slice(2,10),order:[],res:{},d:{}};
   if(room&&db)db.ref(`rooms/${code}/buzz`).remove().catch(()=>{});
   save();render();
 };
 
 /* ---------- Abstauben (Buzzer) ---------- */
-const fullGain=()=>Math.round(S.bid*(M[R[S.r].d]-1));
+const fullGain=()=>Math.round(S.bid*(mul(R[S.r])-1));
 const stealGain=()=>Math.round(fullGain()*0.5/5)*5;
 const stealLoss=()=>Math.round(fullGain()*0.25/5)*5;
 function curBuzz(){const B=S.buzz;return B?B.order.find(t=>!B.res[t]):undefined}
@@ -605,17 +611,17 @@ function finishSteal(){
   const steals=[];
   for(const t of B.order){const r=B.res[t];if(!r)continue;const d=+B.d[t]||0;deltas[t]+=d;steals.push({t,ok:r==="ok",d})}
   let jack=null;const okT=B.order.find(t=>B.res[t]==="ok");
-  if(R[S.r].fin&&okT!=null&&(S.pot||0)>0){jack={t:okT,a:S.pot};S.teams[okT].m+=S.pot;deltas[okT]+=S.pot;S.pot=0;setTimeout(()=>snd("jackpot"),500)}
+  if(JACKPOT&&R[S.r].fin&&okT!=null&&(S.pot||0)>0){jack={t:okT,a:S.pot};S.teams[okT].m+=S.pot;deltas[okT]+=S.pot;S.pot=0;setTimeout(()=>snd("jackpot"),500)}
   const rescue=[];applyRescue(deltas,rescue);
   if(!S.done.includes(S.r))S.done.push(S.r);
-  S.last={deltas,right:false,steals,gain:Math.round(S.bid*(M[R[S.r].d]-1)),bid:S.bid,bidder:S.bidder,r:S.r,jack,rescue};
+  S.last={deltas,right:false,steals,gain:fullGain(),bid:S.bid,bidder:S.bidder,r:S.r,jack,rescue};
   S.phase="result";S.buzz=null;save();render();
 }
 $("buzzList").addEventListener("click",e=>{
   const ok=e.target.dataset.bok,bad=e.target.dataset.bbad;
   const B=S.buzz;B.d=B.d||{};const g=stealGain(),l=stealLoss();
   if(ok!=null){const t=+ok;snd("right");B.res[t]="ok";B.d[t]=g;S.teams[t].m+=g;finishSteal()}
-  else if(bad!=null){const t=+bad;snd("wrong");B.res[t]="bad";const d=-Math.min(l,Math.max(0,S.teams[t].m));B.d[t]=d;S.teams[t].m+=d;S.pot=(S.pot||0)-d;save();drawSteal();broadcast()}
+  else if(bad!=null){const t=+bad;snd("wrong");B.res[t]="bad";const d=-Math.min(l,Math.max(0,S.teams[t].m));B.d[t]=d;S.teams[t].m+=d;if(JACKPOT)S.pot=(S.pot||0)-d;save();drawSteal();broadcast()}
 });
 $("stealTeams").addEventListener("click",e=>{const i=e.target.dataset.s;if(i!=null)addBuzz(+i)});
 $("noSteal").onclick=()=>finishSteal();
@@ -626,10 +632,10 @@ function drawResult(){
   $("rMeta").textContent=`Runde ${L.r+1} · ${r.c} · ${r.d}`;
   const h=$("rHead");
   let lines;
-  if(L.right){h.className="res plus";h.textContent=`Richtig! +${eur(L.gain)}`;lines=[`${esc(b.n)} hat ${eur(L.bid)} bei ${Math.round(M[r.d]*100)} % gesetzt.`]}
-  else{h.className="res minus";h.textContent=`Falsch! −${eur(L.bid)}`;lines=[`${esc(b.n)} verliert ${eur(L.bid)} (geht in den Jackpot).`].concat((L.steals||[]).length?L.steals.map(s=>`${esc(S.teams[s.t].n)} ${s.ok?"staubt ab":"liegt beim Abstauben falsch"}: ${s.d>=0?"+":"−"}${eur(Math.abs(s.d))}`):["Niemand hat abgestaubt."])}
+  if(L.right){h.className="res plus";h.textContent=`Richtig! +${eur(L.gain)}`;lines=[`${esc(b.n)} hat ${eur(L.bid)} bei ${Math.round(mul(r)*100)} % gesetzt.`]}
+  else{h.className="res minus";h.textContent=`Falsch! −${eur(L.bid)}`;lines=[`${esc(b.n)} verliert ${eur(L.bid)}${JACKPOT?" (geht in den Jackpot)":""}.`].concat((L.steals||[]).length?L.steals.map(s=>`${esc(S.teams[s.t].n)} ${s.ok?"staubt ab":"liegt beim Abstauben falsch"}: ${s.d>=0?"+":"−"}${eur(Math.abs(s.d))}`):["Niemand hat abgestaubt."])}
   if(L.jack)lines.push(`<span class="jack">JACKPOT! ${esc(S.teams[L.jack.t].n)} bekommt ${eur(L.jack.a)}</span>`);
-  else if(r.fin)lines.push("Der Jackpot bleibt ungeknackt.");
+  else if(JACKPOT&&r.fin)lines.push("Der Jackpot bleibt ungeknackt.");
   (L.rescue||[]).forEach(i=>lines.push(`Rettungsschirm für ${esc(S.teams[i].n)}: +${eur(RESCUE_AMT)}`));
   $("rText").innerHTML=lines.join("<br>");
   $("sol").innerHTML=solHtml(r);
@@ -701,7 +707,7 @@ function snd(k){
 
 /* ---------- Live: Handys über Firebase ---------- */
 const FB={apiKey:"AIzaSyCITlNy206I5lRot8_niCYU-afO-69AJOA",authDomain:"supply-chain-88a7f.firebaseapp.com",databaseURL:"https://supply-chain-88a7f-default-rtdb.europe-west1.firebasedatabase.app",projectId:"supply-chain-88a7f",storageBucket:"supply-chain-88a7f.firebasestorage.app",messagingSenderId:"537823180244",appId:"1:537823180244:web:94f877a42a267165b31241"};
-let room=null,isHost=true,phones=[],seen=new Set(),db=null,code=null,off=0;
+let room=null,isHost=true,phones=[],oldPhones=0,seen=new Set(),db=null,code=null,off=0;
 const rid=()=>Math.random().toString(36).slice(2,10);
 const joinUrl=()=>location.origin+location.pathname+"?v="+VER+"#join="+code;
 function initDb(){
@@ -719,11 +725,16 @@ function drawLobby(){
   l.querySelector(".jc").textContent=code;
   l.querySelector(".jn").textContent=`Verbunden: ${phoneTotal()} Handy(s)`;
 }
-function drawChip(){const c=$("joinChip");if(!c)return;c.hidden=!room||!isHost;if(room)c.textContent=`Code ${code} · ${phoneTotal()} Handy${phoneTotal()===1?"":"s"}`}
+function drawChip(){
+  const c=$("joinChip");if(!c)return;c.hidden=!room||!isHost;if(!room)return;
+  c.textContent=`Code ${code} · ${phoneTotal()} Handy${phoneTotal()===1?"":"s"}`+(oldPhones?` · ⚠ ${oldPhones} veraltet`:"");
+  c.classList.toggle("warn",oldPhones>0);
+  c.title=oldPhones?"Mindestens ein Handy läuft mit einer alten Version. Dort die Seite schließen und den QR-Code neu scannen.":"";
+}
 function drawLobbyScreen(){
   drawLobby();
   $("goR1").textContent=S.done.length?"Weiter zum Spiel":"Los geht's: Runde 1";
-  $("lteams").innerHTML=S.teams.map((t,i)=>{const n=phones[i]||0;return `<div class="${n?"ok":""}"><span class="lnm">${esc(t.n)}</span><span class="lct"><b>${n}</b> Handy${n===1?"":"s"}</span></div>`}).join("")+`<p class="lbl" style="margin:4px 0 0">Gesamt: ${phoneTotal()} Handy${phoneTotal()===1?"":"s"} verbunden</p>`;
+  $("lteams").innerHTML=S.teams.map((t,i)=>{const n=phones[i]||0;return `<div class="${n?"ok":""}"><span class="lnm">${esc(t.n)}</span><span class="lct"><b>${n}</b> Handy${n===1?"":"s"}</span></div>`}).join("")+`<p class="lbl" style="margin:4px 0 0">Gesamt: ${phoneTotal()} Handy${phoneTotal()===1?"":"s"} verbunden</p>`+(oldPhones?`<p class="oldw">⚠ ${oldPhones} Handy${oldPhones>1?"s laufen":" läuft"} mit einer alten Version. Dort die Seite schließen und den QR-Code neu scannen.</p>`:"");
   drawScore();
 }
 $("goR1").onclick=()=>{S.r=S.done.length?S.r:0;S.phase="teaser";S.au=null;save();render()};
@@ -736,7 +747,7 @@ function broadcast(){
   let st={ph:"setup",ver:VER,at:firebase.database.ServerValue.TIMESTAMP};
   if(S){
     const r=R[S.r],A=S.au;
-    st={ph:S.phase,r:S.r,n:R.length,c:r.c,d:r.d,min:MIN[r.d]||50,pot:S.pot||0,fin:!!r.fin,teams:S.teams.map(t=>({n:t.n.slice(0,40),m:t.m})),bidder:S.bidder==null?-1:S.bidder,bid:S.bid,
+    st={ph:S.phase,r:S.r,n:R.length,c:r.c,d:r.d,min:MIN[r.d]||50,pot:JACKPOT?(S.pot||0):0,fin:!!r.fin,mul:mul(r),teams:S.teams.map(t=>({n:t.n.slice(0,40),m:t.m})),bidder:S.bidder==null?-1:S.bidder,bid:S.bid,
       au:A?{open:!!A.open,high:A.high,leader:A.leader==null?-1:A.leader,endsS:A.ends+off,id:A.id||""}:null,
       q:S.phase==="question"?r.q:"",
       qEndsS:S.phase==="question"&&S.qEnds?S.qEnds+off:0,qReadS:S.phase==="question"&&S.qRead?S.qRead+off:0,qPause:S.phase==="question"&&S.qPause?{r:S.qPause.r,e:S.qPause.e}:null,
@@ -789,8 +800,8 @@ function startHost(){
     if(room&&!was){broadcast();peersChanged();if(S&&S.phase==="teaser")drawTeaser()}
   });
   db.ref(`rooms/${code}/phones`).on("value",s=>{
-    phones=[];const v=s.val()||{};
-    for(const k in v){const t=v[k]&&v[k].team;if(Number.isInteger(t)&&t>=0&&t<6)phones[t]=(phones[t]||0)+1}
+    phones=[];oldPhones=0;const v=s.val()||{};
+    for(const k in v){const t=v[k]&&v[k].team;if(Number.isInteger(t)&&t>=0&&t<6){phones[t]=(phones[t]||0)+1;if(v[k].ver!==VER)oldPhones++}}
     peersChanged();
   });
   db.ref(`rooms/${code}/bids`).on("child_added",s=>onBid(s.key,s.val()));
@@ -804,7 +815,7 @@ try{const v=sessionStorage.getItem("bfw-team-"+(location.hash.slice(6)||""));if(
 function psend(m){
   if(!db||!pcode)return;
   const base=`rooms/${pcode}`;
-  if(Number.isInteger(m.team)){const pr=db.ref(`${base}/phones/${cid}`);pr.set({team:m.team}).catch(()=>{});pr.onDisconnect().remove()}
+  if(Number.isInteger(m.team)){const pr=db.ref(`${base}/phones/${cid}`);pr.set({team:m.team,ver:VER}).catch(()=>{});pr.onDisconnect().remove()}
   if(m.type==="bid")db.ref(`${base}/bids`).push({team:m.team,a:m.bid.a,r:m.bid.r,au:(PS&&PS.au&&PS.au.id)||"",t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
 }
 function initPlayer(c){
@@ -838,7 +849,7 @@ function drawPlayer(){
   const me=teams[myTeam],eu=n=>eur(+n||0);
   st.innerHTML=`<b style="font-size:18px;color:var(--ink)">${esc(me.n)}</b> · Kontostand <b style="color:var(--ink)">${eu(me.m)}</b> <button class="ghost" id="chgT" style="min-height:30px;padding:2px 10px;font-size:12px;margin-left:6px">${changing?"Abbrechen":"Team wechseln"}</button>`;
   const d=["Leicht","Mittel","Schwer"].includes(PS.d)?PS.d:"Mittel";
-  let h=(PS.pot?`<p class="lbl" style="margin:10px 0 0"><span style="background:var(--gold);color:#0c1a2e;border-radius:8px;padding:2px 10px;font-weight:800">Jackpot ${eu(PS.pot)}</span>${PS.fin?" · Finale: Wer richtig antwortet, gewinnt den Jackpot!":""}</p>`:"")+`<p style="margin:16px 0 0"><span class="pill ${d}">${d} · ${Math.round(M[d]*100)} %</span> <b>Runde ${(+PS.r||0)+1}: ${esc(PS.c||"")}</b></p>`;
+  let h=(PS.pot?`<p class="lbl" style="margin:10px 0 0"><span style="background:var(--gold);color:#0c1a2e;border-radius:8px;padding:2px 10px;font-weight:800">Jackpot ${eu(PS.pot)}</span>${PS.fin?" · Finale: Wer richtig antwortet, gewinnt den Jackpot!":""}</p>`:"")+`<p style="margin:16px 0 0"><span class="pill ${PS.fin?"Fin":d}">${PS.fin?"Finale":d} · ${Math.round((+PS.mul||M[d])*100)} %</span> <b>Runde ${(+PS.r||0)+1}: ${esc(PS.c||"")}</b></p>`;
   const A=PS.au,lead=A&&teams[A.leader];
   if(PS.ph==="teaser"){
     if(A&&A.open){
@@ -935,7 +946,7 @@ function initGM(c){
   $("score").innerHTML="";$("nav").hidden=true;$("tip").hidden=true;$("sndB").hidden=true;
   document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on"));
   const sec=document.createElement("section");sec.className="screen on";sec.id="s-gm";
-  sec.innerHTML=`<style>.gmr{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px;background:var(--card)}.gmr.cur{border:3px solid var(--gold)}.gmr h3{margin:0 0 6px;font-size:18px}.gmr p{margin:6px 0 0;font-size:15px}.gmr .ok{color:var(--ok)}.gmr .no{color:var(--bad)}</style><h2 style="font-size:32px">Spickzettel Spielleitung</h2><p class="lbl" id="gmSt">${c?"Verbinde …":"Alle Runden"}</p>`+R.map((r,i)=>`<div class="gmr" id="gm${i}"><h3>Runde ${i+1} · ${r.d} · ${esc(r.c)}</h3><p>${esc(r.q)}</p><p><b>Lösung:</b></p><ul style="margin:4px 0 0;padding-left:20px;font-size:15px">${r.s.map(x=>`<li>${x}</li>`).join("")}</ul><p class="ok"><b>Reicht:</b> ${r.ok}</p><p class="no"><b>Reicht nicht:</b> ${r.no}</p></div>`).join("");
+  sec.innerHTML=`<style>.gmr{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px;background:var(--card)}.gmr.cur{border:3px solid var(--gold)}.gmr h3{margin:0 0 6px;font-size:18px}.gmr p{margin:6px 0 0;font-size:15px}.gmr .ok{color:var(--ok)}.gmr .no{color:var(--bad)}</style><h2 style="font-size:32px">Spickzettel Spielleitung</h2><p class="lbl" id="gmSt">${c?"Verbinde …":"Alle Runden"}</p>`+R.map((r,i)=>`<div class="gmr" id="gm${i}"><h3>Runde ${i+1} · ${r.fin?"Finale 400 %":r.d} · ${esc(r.c)}</h3><p>${esc(r.q)}</p><p><b>Lösung:</b></p><ul style="margin:4px 0 0;padding-left:20px;font-size:15px">${r.s.map(x=>`<li>${x}</li>`).join("")}</ul><p class="ok"><b>Reicht:</b> ${r.ok}</p><p class="no"><b>Reicht nicht:</b> ${r.no}</p></div>`).join("");
   $("stage").querySelector(".wrap").prepend(sec);
   if(!c)return;
   db=initDb();if(!db)return;
