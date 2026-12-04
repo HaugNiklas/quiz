@@ -522,7 +522,9 @@ function finish(winIdx,steal){
 $("right").onclick=()=>{snd("right");S.qEnds=null;finish(S.bidder)};
 $("wrong").onclick=()=>{
   snd("wrong");S.qEnds=null;
-  S.phase="steal";S.buzz={id:Math.random().toString(36).slice(2,10),order:[],res:{}};
+  snapshot();
+  S.teams[S.bidder].m-=S.bid;
+  S.phase="steal";S.buzz={id:Math.random().toString(36).slice(2,10),order:[],res:{},d:{}};
   if(room&&db)db.ref(`rooms/${code}/buzz`).remove().catch(()=>{});
   save();render();
 };
@@ -551,21 +553,20 @@ function onBuzz(key,v){
   addBuzz(v.team);
 }
 function finishSteal(){
-  const B=S.buzz||{order:[],res:{}},g=stealGain();
-  snapshot();
+  const B=S.buzz||{order:[],res:{},d:{}};B.d=B.d||{};
   const deltas=S.teams.map(()=>0);
   deltas[S.bidder]=-S.bid;
   const steals=[];
-  for(const t of B.order){const r=B.res[t];if(!r)continue;const d=r==="ok"?g:-Math.min(g,Math.max(0,S.teams[t].m));deltas[t]+=d;steals.push({t,ok:r==="ok",d})}
-  S.teams.forEach((t,i)=>t.m+=deltas[i]);
+  for(const t of B.order){const r=B.res[t];if(!r)continue;const d=+B.d[t]||0;deltas[t]+=d;steals.push({t,ok:r==="ok",d})}
   if(!S.done.includes(S.r))S.done.push(S.r);
   S.last={deltas,right:false,steals,gain:Math.round(S.bid*(M[R[S.r].d]-1)),bid:S.bid,bidder:S.bidder,r:S.r};
   S.phase="result";S.buzz=null;save();render();
 }
 $("buzzList").addEventListener("click",e=>{
   const ok=e.target.dataset.bok,bad=e.target.dataset.bbad;
-  if(ok!=null){snd("right");S.buzz.res[+ok]="ok";finishSteal()}
-  else if(bad!=null){snd("wrong");S.buzz.res[+bad]="bad";save();drawSteal();broadcast()}
+  const B=S.buzz;B.d=B.d||{};const g=stealGain();
+  if(ok!=null){const t=+ok;snd("right");B.res[t]="ok";B.d[t]=g;S.teams[t].m+=g;finishSteal()}
+  else if(bad!=null){const t=+bad;snd("wrong");B.res[t]="bad";const d=-Math.min(g,Math.max(0,S.teams[t].m));B.d[t]=d;S.teams[t].m+=d;save();drawSteal();broadcast()}
 });
 $("stealTeams").addEventListener("click",e=>{const i=e.target.dataset.s;if(i!=null)addBuzz(+i)});
 $("noSteal").onclick=()=>finishSteal();
@@ -743,7 +744,7 @@ function startHost(){
 /* ---------- Handy-Ansicht ---------- */
 let PS=null,myTeam=null,sent=null,pcode=null,customVal=null;
 const cid=rid();
-try{const v=localStorage.getItem("bfw-team");if(v!=null)myTeam=+v}catch(e){}
+try{const v=sessionStorage.getItem("bfw-team-"+(location.hash.slice(6)||""));if(v!=null)myTeam=+v}catch(e){}
 function psend(m){
   if(!db||!pcode)return;
   const base=`rooms/${pcode}`;
@@ -800,8 +801,9 @@ function drawPlayer(){
   }else if(PS.ph==="steal"){
     const Z=PS.buzz||{},ord=(Z.order||[]).filter(t=>t!==-1),res=Z.res||[],pos=ord.indexOf(myTeam),g=+Z.g||0;
     const bt=teams[PS.bidder];
-    h+=`<p class="cat">${bt?esc(bt.n)+" lag falsch.":"Falsch beantwortet."} Abstauben: richtig +${eu(g)}, falsch −${eu(g)}</p>`;
-    if(myTeam===PS.bidder)h+=`<p class="cat">Ihr dürft nicht abstauben.</p>`;
+    if(myTeam===PS.bidder)h+=`<p class="cat">Eure Antwort war leider falsch (−${eu(PS.bid)}).</p><p class="cat">Jetzt dürfen die anderen Teams per Buzzer abstauben. Ihr setzt diese Runde aus.</p>`;
+    else h+=`<p class="cat">${bt?esc(bt.n)+" lag falsch.":"Falsch beantwortet."} Ihr dürft abstauben: richtig +${eu(g)}, falsch −${eu(g)}</p>`;
+    if(myTeam===PS.bidder){}
     else if(pos>=0){const r=res[pos];h+=`<div class="phigh"><b>Gebuzzert!</b><div class="big">Platz ${pos+1}</div><b>${r==="ok"?"Richtig!":r==="bad"?"Leider falsch":pos===ord.findIndex((t,k)=>res[k]==="-")?"Ihr seid dran, antwortet jetzt!":"Wartet, bis ihr dran seid."}</b></div>`}
     else if(ord.some((t,k)=>res[k]==="ok"))h+=`<p class="cat">Schon gelöst.</p>`;
     else h+=`<button id="pBuzz" class="buzz">BUZZ!</button>`;
@@ -821,7 +823,7 @@ function drawPlayer(){
 }
 $("s-player").addEventListener("click",e=>{
   const pt=e.target.dataset.pt;
-  if(pt!=null){myTeam=+pt;try{localStorage.setItem("bfw-team",pt)}catch(x){}psend({type:"team",team:myTeam});drawPlayer();return}
+  if(pt!=null){myTeam=+pt;try{sessionStorage.setItem("bfw-team-"+pcode,pt)}catch(x){}psend({type:"team",team:myTeam});drawPlayer();return}
   const cs=e.target.dataset.cs;
   if(cs!=null){const pin=$("pIn");if(!pin)return;let v=Math.round((+pin.value||0)/50)*50+(+cs);v=Math.max(+pin.min,Math.min(+pin.max,v));pin.value=v;customVal=v;$("pErr").textContent="";return}
   if(e.target.id==="pBuzz"){
