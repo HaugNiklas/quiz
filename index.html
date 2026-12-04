@@ -47,6 +47,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
   <h1>Bares für Wahres<small>TCO, LCC &amp; Transaktionskostenansatz</small></h1>
   <div id="score"></div>
   <div id="joinChip" class="tm" hidden style="min-width:0;font-weight:800"></div>
+  <button id="sndB" class="ghost" style="color:#fff;border-color:rgba(255,255,255,.4);font-size:14px;min-height:36px;padding:6px 12px">Ton: an</button>
 </div></header>
 
 <style>
@@ -84,7 +85,6 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
         <button class="ghost" id="addT">+ Team</button>
         <button id="start">Spiel starten</button>
       </div>
-      <div id="lobby" class="mt" hidden></div>
       <p id="resume" class="mt" hidden><button class="ghost" id="resumeB">Gespeichertes Spiel fortsetzen</button></p>
     </div>
     <div class="panel">
@@ -94,7 +94,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
         <li><b>Bieten:</b> mündliche Auktion in 50-€-Schritten. Das Höchstgebot darf antworten.</li>
         <li><b>Prüfung:</b> Frage wird aufgedeckt, ein Sprecher antwortet frei.</li>
         <li><b>Richtig:</b> Das Team gewinnt den Aufschlag (Gebot × Prozent minus Gebot).</li>
-        <li><b>Falsch:</b> Das Gebot ist weg. Ein anderes Team darf abstauben und bekommt 50 % des möglichen Gewinns.</li>
+        <li><b>Falsch:</b> Das Gebot ist weg. Die anderen Teams dürfen per Buzzer abstauben: Wer zuerst buzzert, antwortet. Richtig = 50 % des möglichen Gewinns, falsch = derselbe Betrag Minus, dann ist das nächste Team dran.</li>
       </ol>
       <div class="rules">
         <div class="Leicht">Leicht<b>120 %</b></div>
@@ -105,6 +105,30 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
         <div class="lbl">Du bist ein Team-Handy? Raumcode vom Beamer eingeben:</div>
         <div class="row mt"><input id="joinCode" maxlength="5" placeholder="ABC12" style="width:130px;text-transform:uppercase" autocomplete="off"><button id="joinBtn">Beitreten</button></div>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- TEAMS WÄHLEN -->
+<style>
+.lgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:800px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+#lobby .joinbox{flex-direction:column;align-items:flex-start;border:0;padding:0}
+#lobby #qr img,#lobby #qr canvas{width:clamp(180px,22vw,260px)!important;height:auto!important}
+.lt2{display:grid;gap:10px;margin-top:14px}
+.lt2 div{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px 16px;font:800 clamp(18px,2vw,24px) Inter}
+.lt2 div.ok{border-color:var(--ok)}
+.lt2 span{font:600 15px Inter;color:var(--mute);white-space:nowrap}
+.lt2 div.ok span{color:var(--ok)}
+</style>
+<section class="screen" id="s-lobby">
+  <div class="lgrid">
+    <div class="panel"><h2 style="font-size:clamp(32px,4vw,48px)">Teams wählen</h2><p class="lbl">QR-Code scannen und am Handy das eigene Team antippen.</p><div id="lobby" class="mt"></div></div>
+    <div class="panel">
+      <h2 style="font-size:30px">Wer ist dabei?</h2>
+      <div class="lt2" id="lteams"></div>
+      <p class="lbl mt">Ohne Handys geht es auch: Gebote lassen sich am Beamer von Hand eintragen.</p>
+      <div class="row mt"><button id="goR1" style="font-size:20px;padding:14px 28px">Los geht's: Runde 1</button></div>
     </div>
   </div>
 </section>
@@ -120,6 +144,11 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .tbtn{display:flex;flex-wrap:wrap;gap:8px}
 .tbtn button{background:var(--card);color:var(--ink);border-color:var(--line)}
 .tbtn button.sel{background:var(--field);color:#fff;border-color:var(--field)}
+#manual{font-size:15px}
+#manual>summary{cursor:pointer;color:var(--mute);font-size:13px;opacity:.7;list-style:none;display:inline-block;padding:6px 0}
+#manual>summary::-webkit-details-marker{display:none}
+#manual>summary::before{content:"▸ "}#manual[open]>summary::before{content:"▾ "}
+#manual[open]{border:1px dashed var(--line);border-radius:12px;padding:6px 14px 14px}
 .step{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .step button{min-width:64px}
 </style>
@@ -134,8 +163,8 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
         <div class="row"><button id="aucStart">Auktion starten</button><button class="ghost" id="aucStop" hidden>Zuschlag jetzt</button></div>
         <p class="lbl" id="aucInfo" style="margin:10px 0 0"></p>
       </div>
-      <details class="panel mt" id="manual" open>
-        <summary class="lbl" style="cursor:pointer">Gebot von Hand eintragen</summary>
+      <details class="mt" id="manual">
+        <summary>Notfall: Gebot von Hand eintragen</summary>
         <div class="lbl mt">Wer hat die Auktion gewonnen?</div>
         <div class="tbtn mt" id="bidTeams"></div>
         <div class="lbl mt">Höchstgebot</div>
@@ -191,12 +220,23 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 </section>
 
 <!-- ABSTAUBEN -->
+<style>
+.blist{display:grid;gap:10px;margin-top:16px}
+.bitem{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:2px solid var(--line);border-radius:14px;padding:12px 16px}
+.bitem b{font:800 clamp(20px,2.4vw,30px) Inter}
+.bitem.cur{border-color:var(--gold);box-shadow:0 0 0 3px var(--gold)}
+.bitem.ok{border-color:var(--ok)}.bitem.bad{opacity:.55}
+.bitem .st{font-weight:800}.bitem.ok .st{color:var(--ok)}.bitem.bad .st{color:var(--bad)}
+.bempty{color:var(--mute);font-size:20px;padding:12px 0}
+</style>
 <section class="screen" id="s-steal">
   <div class="panel">
     <h2 style="font-size:clamp(36px,5vw,64px)">Wer staubt ab?</h2>
     <p class="cat" id="stealInfo"></p>
-    <div class="tbtn" id="stealTeams"></div>
-    <div class="row mt"><button class="ghost" id="noSteal">Niemand / auch falsch</button></div>
+    <div id="buzzList" class="blist"></div>
+    <div class="lbl mt">Meldung ohne Handy eintragen:</div>
+    <div class="tbtn mt" id="stealTeams"></div>
+    <div class="row mt"><button class="ghost" id="noSteal">Runde beenden</button></div>
   </div>
 </section>
 
@@ -254,6 +294,13 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .pbids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
 .pbids button{font-size:22px;min-height:72px}
 .pbids button.all{grid-column:1/-1;background:var(--bad)}
+.pcust{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;margin-top:16px}
+.pcust input{font:800 24px Inter;text-align:center;min-height:60px}
+.pcust button{font-size:22px;min-height:60px;padding:0;background:var(--card);color:var(--ink);border-color:var(--line)}
+#pGo{width:100%;margin-top:8px;font-size:20px;min-height:60px}
+#pErr{color:var(--bad);min-height:1.5em;margin:6px 0 0}
+.buzz{display:block;width:min(80vw,280px);aspect-ratio:1;margin:24px auto 12px;border-radius:50%;background:var(--bad);font:400 clamp(44px,13vw,64px) Anton,sans-serif;box-shadow:0 10px 0 #8f2626;border:0}
+.buzz:active{transform:translateY(8px);box-shadow:0 2px 0 #8f2626}
 .pq{font:800 20px/1.35 Inter;margin:12px 0 0}
 #pCount{font:400 40px Anton,sans-serif}
 </style>
@@ -352,7 +399,7 @@ $("teams").addEventListener("click",e=>{const d=e.target.dataset.del;if(d!=null)
 $("addT").onclick=()=>{names.push("Team "+(names.length+1));drawSetup()};
 $("start").onclick=()=>{
   const cap=Math.max(50,Math.round((+$("cap").value||1000)/50)*50);
-  S={teams:names.map((n,i)=>({n:n.trim()||"Team "+(i+1),m:cap})),r:0,done:[],bidder:null,bid:100,phase:"teaser",last:null};
+  S={teams:names.map((n,i)=>({n:n.trim()||"Team "+(i+1),m:cap})),r:0,done:[],bidder:null,bid:100,phase:"lobby",last:null};
   hist=[];save();render();
 };
 $("resumeB").onclick=()=>{const o=load();if(o){S=o.S;hist=o.hist||[];render()}};
@@ -366,11 +413,11 @@ function drawScore(hot=[]){
 }
 function drawNav(){
   if(!S){$("nav").innerHTML="";return}
-  $("nav").innerHTML='<span class="lbl" style="margin-right:6px">Runde:</span>'+R.map((r,i)=>`<button data-r="${i}" class="${S.done.includes(i)?"done":""} ${i===S.r&&S.phase!=="end"?"cur":""}" title="${esc(r.c)}">${i+1}</button>`).join("")+`<button data-r="end" style="min-width:auto">Siegerehrung</button>`;
+  $("nav").innerHTML='<span class="lbl" style="margin-right:6px">Runde:</span><button data-r="lobby" style="min-width:auto">Teams</button>'+R.map((r,i)=>`<button data-r="${i}" class="${S.done.includes(i)?"done":""} ${i===S.r&&S.phase!=="end"?"cur":""}" title="${esc(r.c)}">${i+1}</button>`).join("")+`<button data-r="end" style="min-width:auto">Siegerehrung</button>`;
 }
 $("nav").addEventListener("click",e=>{
   const r=e.target.dataset.r;if(r==null)return;
-  if(r==="end"){S.phase="end"}else{S.r=+r;S.phase="teaser";S.bidder=null;S.last=null;S.au=null}
+  if(r==="end"){S.phase="end"}else if(r==="lobby"){S.phase="lobby"}else{S.r=+r;S.phase="teaser";S.bidder=null;S.last=null;S.au=null}
   save();render();
 });
 
@@ -397,6 +444,7 @@ function drawTeaser(){
   $("bidHint").textContent=t?`Maximal ${eur(t.m)} (Kontostand von ${t.n}).`:"Erst das Team wählen, dann das Gebot einstellen.";
   $("reveal").disabled=!t||live;
   $("auc").hidden=!room;
+  if(!room&&!manualOpened){$("manual").open=true;manualOpened=true}
   $("aucStart").hidden=live;$("aucStop").hidden=!live;
   $("aucStart").textContent=A?"Auktion neu starten":"Auktion starten";
   $("aucInfo").textContent=live?"Teams bieten am Handy. Nach jedem Gebot läuft der Countdown 10 Sekunden neu.":(A&&A.leader==null?"Keine Gebote eingegangen.":`${phoneTotal()} Handy(s) verbunden.`);
@@ -440,18 +488,56 @@ function finish(winIdx,steal){
   S.last={deltas,right:winIdx!=null,steal,gain,bid:S.bid,bidder:S.bidder,r:S.r};
   S.phase="result";save();render();
 }
-$("right").onclick=()=>finish(S.bidder);
-$("wrong").onclick=()=>{S.phase="steal";save();render()};
+$("right").onclick=()=>{snd("right");finish(S.bidder)};
+$("wrong").onclick=()=>{
+  snd("wrong");
+  S.phase="steal";S.buzz={id:Math.random().toString(36).slice(2,10),order:[],res:{}};
+  if(room&&db)db.ref(`rooms/${code}/buzz`).remove().catch(()=>{});
+  save();render();
+};
 
-/* ---------- Abstauben ---------- */
+/* ---------- Abstauben (Buzzer) ---------- */
+const stealGain=()=>Math.round(Math.round(S.bid*(M[R[S.r].d]-1))*0.5);
+function curBuzz(){const B=S.buzz;return B?B.order.find(t=>!B.res[t]):undefined}
 function drawSteal(){
-  const r=R[S.r],gain=Math.round(S.bid*(M[r.d]-1));
-  $("stealInfo").textContent=`${S.teams[S.bidder].n} verliert ${eur(S.bid)}. Wer richtig ergänzt, bekommt ${eur(gain*0.5)}.`;
-  $("stealTeams").innerHTML=S.teams.map((t,i)=>i===S.bidder?"":`<button data-s="${i}">${esc(t.n)}</button>`).join("");
-  drawScore([S.bidder]);
+  const B=S.buzz||(S.buzz={id:"",order:[],res:{}}),g=stealGain(),cur=curBuzz();
+  $("stealInfo").textContent=`${S.teams[S.bidder].n} verliert ${eur(S.bid)}. Wer zuerst buzzert, darf antworten: richtig +${eur(g)}, falsch −${eur(g)}.`;
+  $("buzzList").innerHTML=B.order.length?B.order.map((t,k)=>{
+    const r=B.res[t],isCur=t===cur;
+    return `<div class="bitem ${isCur?"cur":""} ${r||""}"><b>${k+1}. ${esc(S.teams[t].n)}</b>${isCur?`<span class="row"><button class="okb" data-bok="${t}">✓ Richtig</button><button class="badb" data-bbad="${t}">✗ Falsch</button></span>`:`<span class="st">${r==="ok"?"richtig +"+eur(g):r==="bad"?"falsch −"+eur(g):"wartet"}</span>`}</div>`;
+  }).join(""):`<div class="bempty">Noch keine Meldung … ${room?"Die Teams buzzern am Handy.":""}</div>`;
+  $("stealTeams").innerHTML=S.teams.map((t,i)=>i===S.bidder||B.order.includes(i)?"":`<button data-s="${i}">${esc(t.n)}</button>`).join("");
+  $("noSteal").textContent=B.order.some(t=>B.res[t]==="ok")?"Weiter":"Runde beenden";
+  drawScore(cur!=null?[cur]:[S.bidder]);
 }
-$("stealTeams").addEventListener("click",e=>{const i=e.target.dataset.s;if(i!=null)finish(null,+i)});
-$("noSteal").onclick=()=>finish(null,null);
+function addBuzz(t){
+  const B=S.buzz;if(!B||S.phase!=="steal"||!S.teams[t]||t===S.bidder||B.order.includes(t))return;
+  B.order.push(t);snd("buzz");save();drawSteal();broadcast();
+}
+function onBuzz(key,v){
+  if(!v||typeof v!=="object"||seen.has("z"+key))return;seen.add("z"+key);
+  if(!S||!S.buzz||v.id!==S.buzz.id||!Number.isInteger(v.team))return;
+  addBuzz(v.team);
+}
+function finishSteal(){
+  const B=S.buzz||{order:[],res:{}},g=stealGain();
+  snapshot();
+  const deltas=S.teams.map(()=>0);
+  deltas[S.bidder]=-S.bid;
+  const steals=[];
+  for(const t of B.order){const r=B.res[t];if(!r)continue;const d=r==="ok"?g:-Math.min(g,Math.max(0,S.teams[t].m));deltas[t]+=d;steals.push({t,ok:r==="ok",d})}
+  S.teams.forEach((t,i)=>t.m+=deltas[i]);
+  if(!S.done.includes(S.r))S.done.push(S.r);
+  S.last={deltas,right:false,steals,gain:Math.round(S.bid*(M[R[S.r].d]-1)),bid:S.bid,bidder:S.bidder,r:S.r};
+  S.phase="result";S.buzz=null;save();render();
+}
+$("buzzList").addEventListener("click",e=>{
+  const ok=e.target.dataset.bok,bad=e.target.dataset.bbad;
+  if(ok!=null){snd("right");S.buzz.res[+ok]="ok";finishSteal()}
+  else if(bad!=null){snd("wrong");S.buzz.res[+bad]="bad";save();drawSteal();broadcast()}
+});
+$("stealTeams").addEventListener("click",e=>{const i=e.target.dataset.s;if(i!=null)addBuzz(+i)});
+$("noSteal").onclick=()=>finishSteal();
 
 /* ---------- Ergebnis ---------- */
 function drawResult(){
@@ -459,7 +545,7 @@ function drawResult(){
   $("rMeta").textContent=`Runde ${L.r+1} · ${r.c} · ${r.d}`;
   const h=$("rHead");
   if(L.right){h.className="res plus";h.textContent=`Richtig! +${eur(L.gain)}`;$("rText").textContent=`${b.n} hat ${eur(L.bid)} bei ${Math.round(M[r.d]*100)} % gesetzt.`}
-  else{h.className="res minus";h.textContent=`Leider nein. −${eur(L.bid)}`;$("rText").textContent=L.steal!=null?`${S.teams[L.steal].n} staubt ab: +${eur(L.gain*0.5)}`:"Niemand hat abgestaubt."}
+  else{h.className="res minus";h.textContent=`Leider nein. −${eur(L.bid)}`;$("rText").textContent=(L.steals||[]).length?L.steals.map(s=>`${S.teams[s.t].n} ${s.ok?"staubt ab":"liegt falsch"}: ${s.d>=0?"+":"−"}${eur(Math.abs(s.d))}`).join(" · "):"Niemand hat abgestaubt."}
   $("sol").innerHTML=`<h3>Musterlösung</h3><ul>${r.s.map(x=>`<li>${x}</li>`).join("")}</ul><h3>Bewertung</h3><p style="margin:0"><b>Reicht:</b> ${r.ok}<br><b>Reicht nicht:</b> ${r.no}</p><div class="vid"><b>Aus dem Video:</b> ${r.v}</div>`;
   $("sol").classList.remove("on");$("solB").textContent="Musterlösung zeigen";
   $("next").textContent=S.done.length>=R.length?"Zur Siegerehrung →":"Nächste Runde →";
@@ -487,10 +573,42 @@ $("back").onclick=()=>{S.phase="teaser";save();render()};
 /* ---------- Render ---------- */
 function render(){
   if(!isHost)return;
-  if(!S){show("setup");drawSetup();drawLobby();broadcast();return}
+  if(!S){show("setup");drawSetup();broadcast();return}
   show(S.phase);
-  ({teaser:drawTeaser,question:drawQuestion,steal:drawSteal,result:drawResult,end:drawEnd})[S.phase]();
+  ({lobby:drawLobbyScreen,teaser:drawTeaser,question:drawQuestion,steal:drawSteal,result:drawResult,end:drawEnd})[S.phase]();
   drawNav();broadcast();
+}
+
+/* ---------- Sound ---------- */
+let AC=null,mute=false,lastLeft=null,manualOpened=false;
+try{mute=localStorage.getItem("bfw-mute")==="1"}catch(e){}
+function sndLabel(){$("sndB").textContent=mute?"Ton: aus":"Ton: an"}
+sndLabel();
+$("sndB").onclick=()=>{mute=!mute;try{localStorage.setItem("bfw-mute",mute?"1":"0")}catch(e){}sndLabel();if(!mute)snd("bid")};
+document.addEventListener("pointerdown",()=>{try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){}},{capture:true});
+function tone(f,t0,dur,type="sine",vol=.25,f2){
+  const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);
+  if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+  g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  o.connect(g).connect(AC.destination);o.start(t0);o.stop(t0+dur+.05);
+}
+function noise(t0,dur,vol=.5){
+  const n=AC.sampleRate*dur,buf=AC.createBuffer(1,n,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);
+  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();
+  f.type="lowpass";f.frequency.value=900;g.gain.value=vol;s.buffer=buf;s.connect(f).connect(g).connect(AC.destination);s.start(t0);
+}
+function snd(k){
+  if(mute||!AC||!isHost)return;
+  try{
+    const t=AC.currentTime+.01;
+    if(k==="bid"){tone(660,t,.12,"triangle",.3,990)}
+    else if(k==="tick"){tone(1200,t,.05,"square",.08)}
+    else if(k==="hammer"){noise(t,.18,.9);tone(140,t,.35,"sine",.6,60);noise(t+.28,.18,.9);tone(140,t+.28,.45,"sine",.6,55)}
+    else if(k==="buzz"){tone(130,t,.55,"sawtooth",.22);tone(137,t,.55,"sawtooth",.18)}
+    else if(k==="right"){[523,659,784,1047].forEach((f,i)=>tone(f,t+i*.09,.28,"triangle",.28))}
+    else if(k==="wrong"){tone(311,t,.25,"square",.15);tone(233,t+.25,.45,"square",.15)}
+  }catch(e){}
 }
 
 /* ---------- Live: Handys über Firebase ---------- */
@@ -514,9 +632,15 @@ function drawLobby(){
   l.querySelector(".jn").textContent=`Verbunden: ${phoneTotal()} Handy(s)`;
 }
 function drawChip(){const c=$("joinChip");if(!c)return;c.hidden=!room||!isHost;if(room)c.textContent=`Mitspielen: Code ${code} · ${phoneTotal()} Handys`}
+function drawLobbyScreen(){
+  drawLobby();
+  $("lteams").innerHTML=S.teams.map((t,i)=>{const n=phones[i]||0;return `<div class="${n?"ok":""}">${esc(t.n)}<span>${n?`✓ ${n} Handy${n>1?"s":""}`:"wartet …"}</span></div>`}).join("");
+  drawScore();
+}
+$("goR1").onclick=()=>{S.r=S.done.length?S.r:0;S.phase="teaser";S.au=null;save();render()};
 function peersChanged(){
   drawChip();
-  if(!S)drawLobby();else if(S.phase==="teaser")drawTeaser();else drawScore();
+  if(!S)return;if(S.phase==="lobby")drawLobbyScreen();else if(S.phase==="teaser")drawTeaser();else drawScore();
 }
 function broadcast(){
   if(!room||!isHost)return;
@@ -525,7 +649,8 @@ function broadcast(){
     const r=R[S.r],A=S.au;
     st={ph:S.phase,r:S.r,n:R.length,c:r.c,d:r.d,teams:S.teams.map(t=>({n:t.n.slice(0,40),m:t.m})),bidder:S.bidder==null?-1:S.bidder,bid:S.bid,
       au:A?{open:!!A.open,high:A.high,leader:A.leader==null?-1:A.leader,endsS:A.ends+off,id:A.id||""}:null,
-      q:S.phase==="question"?r.q:"",res:S.phase==="result"?$("rHead").textContent+" "+$("rText").textContent:"",
+      q:S.phase==="question"?r.q:"",
+      buzz:S.phase==="steal"&&S.buzz?{id:S.buzz.id,order:S.buzz.order.length?S.buzz.order:[-1],res:S.buzz.order.map(t=>S.buzz.res[t]||"-"),g:stealGain()}:null,res:S.phase==="result"?$("rHead").textContent+" "+$("rText").textContent:"",
       at:firebase.database.ServerValue.TIMESTAMP};
   }
   db.ref(`rooms/${code}/state`).set(st).catch(()=>{});
@@ -535,20 +660,21 @@ function onBid(key,b){
   if(!b||typeof b!=="object"||seen.has(key))return;seen.add(key);
   if(!S||S.phase!=="teaser"||!S.au||!S.au.open||b.au!==S.au.id||b.r!==S.r)return;
   const t=b.team;if(!Number.isInteger(t)||!S.teams[t]||t===S.au.leader)return;
-  const a=Math.round((+b.a||0)/50)*50;
-  if(a<50||a<=S.au.high||a>S.teams[t].m)return;
-  S.au.high=a;S.au.leader=t;S.au.ends=Math.max(S.au.ends,Date.now()+10000);
+  const a=+b.a;
+  if(!Number.isInteger(a)||a%50!==0||a<50||a<=S.au.high||a>S.teams[t].m)return;
+  S.au.high=a;S.au.leader=t;S.au.ends=Math.max(S.au.ends,Date.now()+10000);snd("bid");
   save();drawTeaser();broadcast();
 }
 function tickAuction(){
   const A=S&&S.au,el=$("tagCount");
   if(!A||!A.open){el.textContent=A&&A.leader!=null?"Zuschlag!":"";return}
   const left=Math.max(0,Math.ceil((A.ends-Date.now())/1000));
+  if(left!==lastLeft){lastLeft=left;if(left>0&&left<=3)snd("tick")}
   el.textContent=left+" s";
   if(Date.now()>=A.ends)closeAuction();
 }
 function closeAuction(){
-  const A=S.au;A.open=false;
+  const A=S.au;A.open=false;snd(A.leader!=null?"hammer":"wrong");
   if(A.leader!=null){S.bidder=A.leader;S.bid=A.high}
   save();drawTeaser();broadcast();
 }
@@ -574,10 +700,11 @@ function startHost(){
     peersChanged();
   });
   db.ref(`rooms/${code}/bids`).on("child_added",s=>onBid(s.key,s.val()));
+  db.ref(`rooms/${code}/buzz`).on("child_added",s=>onBuzz(s.key,s.val()));
 }
 
 /* ---------- Handy-Ansicht ---------- */
-let PS=null,myTeam=null,sent=null,pcode=null;
+let PS=null,myTeam=null,sent=null,pcode=null,customVal=null;
 const cid=rid();
 try{const v=localStorage.getItem("bfw-team");if(v!=null)myTeam=+v}catch(e){}
 function psend(m){
@@ -623,23 +750,56 @@ function drawPlayer(){
       h+=`<div class="phigh"><div class="row" style="justify-content:space-between"><b>${lead?esc(lead.n)+" führt":"Noch kein Gebot"}</b><span id="pCount"></span></div><div class="big">${lead?eu(A.high):"… €"}</div></div>`;
       h+=A.leader===myTeam?`<p class="cat">Ihr führt! Abwarten …</p>`:"";
       h+=`<div class="pbids">${[50,100,200].map(x=>`<button data-bid="${base+x}" ${can(base+x)?"":"disabled"}>${eu(base+x)}</button>`).join("")}<button data-bid="${base+500}" ${can(base+500)?"":"disabled"}>${eu(base+500)}</button><button class="all" data-bid="${all}" ${can(all)&&all>base?"":"disabled"}>Alles: ${eu(all)}</button></div>`;
+      if(A.leader!==myTeam&&me.m>base){
+        if(!(customVal>base))customVal=base+50;
+        h+=`<div class="lbl" style="margin-top:16px">Eigenes Gebot (in 50-€-Schritten)</div><div class="pcust"><button data-cs="-50" aria-label="50 weniger">−</button><input id="pIn" type="number" inputmode="numeric" step="50" min="${base+50}" max="${all}" value="${customVal}" aria-label="Eigenes Gebot in Euro"><button data-cs="50" aria-label="50 mehr">+</button></div><button id="pGo">Bieten</button><p id="pErr" class="lbl"></p>`;
+      }
       if(sent&&sent.r===PS.r)h+=`<p class="lbl">Gesendet: ${eu(sent.a)}</p>`;
     }else if(A&&lead){h+=`<div class="phigh"><b>Zuschlag</b><div class="big">${eu(A.high)}</div><b>${esc(lead.n)}</b></div>`}
     else h+=`<p class="cat">Die Auktion startet gleich.</p>`;
   }else if(PS.ph==="question"){
     const b=teams[PS.bidder];
     h+=`<p class="cat">${b?esc(b.n)+" antwortet für "+eu(PS.bid):"Frage läuft"}</p><p class="pq">${esc(PS.q||"")}</p>`;
-  }else if(PS.ph==="steal"){h+=`<p class="cat">Falsch beantwortet. Wer weiß es? Meldet euch!</p>`}
+  }else if(PS.ph==="steal"){
+    const Z=PS.buzz||{},ord=(Z.order||[]).filter(t=>t!==-1),res=Z.res||[],pos=ord.indexOf(myTeam),g=+Z.g||0;
+    const bt=teams[PS.bidder];
+    h+=`<p class="cat">${bt?esc(bt.n)+" lag falsch.":"Falsch beantwortet."} Abstauben: richtig +${eu(g)}, falsch −${eu(g)}</p>`;
+    if(myTeam===PS.bidder)h+=`<p class="cat">Ihr dürft nicht abstauben.</p>`;
+    else if(pos>=0){const r=res[pos];h+=`<div class="phigh"><b>Gebuzzert!</b><div class="big">Platz ${pos+1}</div><b>${r==="ok"?"Richtig!":r==="bad"?"Leider falsch":pos===ord.findIndex((t,k)=>res[k]==="-")?"Ihr seid dran, antwortet jetzt!":"Wartet, bis ihr dran seid."}</b></div>`}
+    else if(ord.some((t,k)=>res[k]==="ok"))h+=`<p class="cat">Schon gelöst.</p>`;
+    else h+=`<button id="pBuzz" class="buzz">BUZZ!</button>`;
+    if(ord.length)h+=`<p class="lbl">Reihenfolge: ${ord.map((t,k)=>`${k+1}. ${esc(teams[t]?teams[t].n:"?")}`).join(", ")}</p>`;
+  }
   else if(PS.ph==="result"){h+=`<p class="cat">${esc(PS.res||"")}</p>`}
+  else if(PS.ph==="lobby"){h=`<p class="cat" style="margin-top:16px">Ihr seid dabei! Wartet, bis die Spielleitung Runde 1 startet.</p>`}
   else if(PS.ph==="end"){
     h=`<h2 style="font-size:40px;margin-top:16px">Endstand</h2>`+teams.map((t,i)=>({...t,i})).sort((a,b)=>b.m-a.m).map((t,k)=>`<p class="cat" style="margin:6px 0">${k+1}. ${esc(t.n)}: ${eu(t.m)}</p>`).join("");
   }
+  const ae=document.activeElement,hadFocus=ae&&ae.id==="pIn",typed=hadFocus?ae.value:null;
   body.innerHTML=h;
+  const pin=$("pIn");
+  if(pin)pin.oninput=()=>{customVal=+pin.value;$("pErr").textContent=""};
+  if(pin&&hadFocus){pin.value=typed;pin.focus()}
   if(A&&A.open)drawCount();
 }
 $("s-player").addEventListener("click",e=>{
   const pt=e.target.dataset.pt;
   if(pt!=null){myTeam=+pt;try{localStorage.setItem("bfw-team",pt)}catch(x){}psend({type:"team",team:myTeam});drawPlayer();return}
+  const cs=e.target.dataset.cs;
+  if(cs!=null){const pin=$("pIn");if(!pin)return;let v=Math.round((+pin.value||0)/50)*50+(+cs);v=Math.max(+pin.min,Math.min(+pin.max,v));pin.value=v;customVal=v;$("pErr").textContent="";return}
+  if(e.target.id==="pBuzz"){
+    if(!PS||!PS.buzz||!db)return;e.target.disabled=true;e.target.textContent="Gesendet …";
+    db.ref(`rooms/${pcode}/buzz`).push({team:myTeam,id:PS.buzz.id,t:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{e.target.disabled=false;e.target.textContent="BUZZ!"});
+    return;
+  }
+  if(e.target.id==="pGo"){
+    const pin=$("pIn");if(!pin||!PS||!PS.au)return;
+    const v=+pin.value,base=+PS.au.high||0,cash=PS.teams[myTeam].m,err=$("pErr");
+    if(!Number.isFinite(v)||v%50!==0){err.textContent="Nur 50-€-Schritte, z. B. 250 oder 300.";return}
+    if(v<=base){err.textContent=`Muss mehr als ${eur(base)} sein.`;return}
+    if(v>cash){err.textContent=`Ihr habt nur ${eur(cash)}.`;return}
+    customVal=v;sent={r:PS.r,a:v};psend({type:"bid",team:myTeam,bid:{r:PS.r,a:v,n:Date.now()}});drawPlayer();return;
+  }
   const b=e.target.dataset.bid;
   if(b!=null&&PS&&myTeam!=null){sent={r:PS.r,a:+b};psend({type:"bid",team:myTeam,bid:{r:PS.r,a:+b,n:Date.now()}});drawPlayer()}
 });
