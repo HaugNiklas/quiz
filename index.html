@@ -82,6 +82,8 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
       <div class="row"><input id="cap" type="number" min="50" step="50" value="1000" style="width:140px"> <span>€</span></div>
       <p class="lbl mt" style="margin-bottom:6px">Antwortzeit pro Frage (läuft automatisch, im Spiel mit ±15 s änderbar):</p>
       <div class="row"><input id="tlim" type="number" min="15" step="15" value="60" style="width:140px"> <span>Sekunden</span></div>
+      <p class="lbl mt" style="margin-bottom:6px">Lesezeit, bevor die Antwortzeit startet:</p>
+      <div class="row"><input id="tread" type="number" min="0" step="5" value="15" style="width:140px"> <span>Sekunden</span></div>
       <div id="teams" class="mt"></div>
       <div class="row mt">
         <button class="ghost" id="addT">+ Team</button>
@@ -203,6 +205,7 @@ input,select{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-
 .qt td:first-child{font-weight:800}
 .qhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 #timer{font:400 44px Anton,sans-serif;min-width:110px;text-align:center;white-space:nowrap}
+#timer.read{color:var(--mute);font-size:32px}
 #tlimInfo{font-size:13px;color:var(--mute);text-align:right;margin-top:4px}
 #help h3{margin:0 0 6px;font-size:16px;color:var(--mute)}#help ul{margin:0;padding-left:22px}
 #timer.low{color:var(--bad)}
@@ -409,7 +412,7 @@ $("teams").addEventListener("click",e=>{const d=e.target.dataset.del;if(d!=null)
 $("addT").onclick=()=>{names.push("Team "+(names.length+1));drawSetup()};
 $("start").onclick=()=>{
   const cap=Math.max(50,Math.round((+$("cap").value||1000)/50)*50);
-  S={teams:names.map((n,i)=>({n:n.trim()||"Team "+(i+1),m:cap})),r:0,done:[],bidder:null,bid:100,phase:"lobby",last:null,tlim:Math.max(15,Math.round((+$("tlim").value||60)/15)*15),qEnds:null};
+  S={teams:names.map((n,i)=>({n:n.trim()||"Team "+(i+1),m:cap})),r:0,done:[],bidder:null,bid:100,phase:"lobby",last:null,tlim:Math.max(15,Math.round((+$("tlim").value||60)/15)*15),tread:Math.max(0,Math.round(+$("tread").value||0)),qEnds:null};
   hist=[];save();render();
 };
 $("resumeB").onclick=()=>{const o=load();if(o){S=o.S;hist=o.hist||[];render()}};
@@ -427,6 +430,7 @@ function drawNav(){
 }
 $("nav").addEventListener("click",e=>{
   const r=e.target.dataset.r;if(r==null)return;
+  S.qEnds=null;
   if(r==="end"){S.phase="end"}else if(r==="lobby"){S.phase="lobby"}else{S.r=+r;S.phase="teaser";S.bidder=null;S.last=null;S.au=null}
   save();render();
 });
@@ -465,7 +469,7 @@ $("bidTeams").addEventListener("click",e=>{const i=e.target.dataset.t;if(i!=null
 document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.bid=(+S.bid||0)+(+b.dataset.d);if(S.bidder!=null)clampBid();else S.bid=Math.max(50,S.bid);save();drawTeaser()});
 $("bid").addEventListener("change",()=>{S.bid=+$("bid").value;if(S.bidder!=null)clampBid();save();drawTeaser()});
 $("allIn").onclick=()=>{if(S.bidder!=null){S.bid=Math.floor(S.teams[S.bidder].m/50)*50;save();drawTeaser()}};
-$("reveal").onclick=()=>{S.phase="question";save();render()};
+$("reveal").onclick=()=>{S.phase="question";S.qEnds=null;save();render()};
 
 /* ---------- Frage ---------- */
 function drawQuestion(){
@@ -477,19 +481,22 @@ function drawQuestion(){
   $("help").innerHTML=solHtml(r);
   $("help").classList.remove("on");$("helpB").textContent="Lösung zeigen";
   if(!S.tlim)S.tlim=60;
-  if(!S.qEnds){S.qEnds=Date.now()+S.tlim*1000;S.qUp=false;save();broadcast()}
+  if(!S.qEnds)startQ();
   qTick();
   drawScore([S.bidder]);
 }
 function solHtml(r){return `<h3>Musterlösung</h3><ul>${r.s.map(x=>`<li>${x}</li>`).join("")}</ul><div class="vid"><b>Aus dem Video:</b> ${r.v}</div>`}
 function stopTimer(){}
 let qLast=null;
+function startQ(){const rd=(S.tread==null?15:S.tread)*1000;S.qRead=Date.now()+rd;S.qEnds=S.qRead+S.tlim*1000;S.qUp=false;save();broadcast()}
 function qTick(){
   if(!S||S.phase!=="question"||!S.qEnds)return;
-  const left=Math.max(0,Math.ceil((S.qEnds-Date.now())/1000)),el=$("timer");
+  const el=$("timer"),now=Date.now();
+  $("tlimInfo").textContent=`Lesezeit ${S.tread==null?15:S.tread} s, dann Antwortzeit ${S.tlim} s`;
+  if(S.qRead&&now<S.qRead){const r=Math.ceil((S.qRead-now)/1000);el.textContent="Lesen "+r;el.className="read";return}
+  const left=Math.max(0,Math.ceil((S.qEnds-now)/1000));
   el.textContent=left>0?`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`:"Zeit!";
   el.className=left<=10?"low":"";
-  $("tlimInfo").textContent=`Antwortzeit: ${S.tlim} s pro Frage`;
   if(left!==qLast){qLast=left;if(left>0&&left<=5)snd("tick");if(left===0&&!S.qUp){S.qUp=true;save();snd("timeup")}}
 }
 setInterval(()=>{if(isHost)qTick()},250);
@@ -500,7 +507,7 @@ function adjT(d){
   save();qTick();broadcast();
 }
 $("tMinus").onclick=()=>adjT(-15);$("tPlus").onclick=()=>adjT(15);
-$("tRestart").onclick=()=>{S.qEnds=Date.now()+S.tlim*1000;S.qUp=false;save();qTick();broadcast()};
+$("tRestart").onclick=()=>{startQ();qTick()};
 $("helpB").onclick=()=>{const on=$("help").classList.toggle("on");$("helpB").textContent=on?"Lösung ausblenden":"Lösung zeigen"};
 document.addEventListener("keydown",e=>{
   if(e.target.tagName==="INPUT"||!isHost)return;
@@ -534,7 +541,7 @@ const stealGain=()=>Math.round(Math.round(S.bid*(M[R[S.r].d]-1))*0.5/5)*5;
 function curBuzz(){const B=S.buzz;return B?B.order.find(t=>!B.res[t]):undefined}
 function drawSteal(){
   const B=S.buzz||(S.buzz={id:"",order:[],res:{}}),g=stealGain(),cur=curBuzz();
-  $("stealInfo").textContent=`${S.teams[S.bidder].n} verliert ${eur(S.bid)}. Wer zuerst buzzert, darf antworten: richtig +${eur(g)}, falsch −${eur(g)}.`;
+  $("stealInfo").textContent=`${S.teams[S.bidder].n} verliert ${eur(S.bid)}. Wer zuerst buzzert, darf antworten: richtig +${eur(g)}, falsch −${eur(g)} (halber Gewinn: ${eur(S.bid)} × ${Math.round(M[R[S.r].d]*100)} % = ${eur(S.bid*M[R[S.r].d])}, also ${eur(Math.round(S.bid*(M[R[S.r].d]-1)))} Gewinn, davon die Hälfte, auf 5 € gerundet).`;
   $("buzzList").innerHTML=B.order.length?B.order.map((t,k)=>{
     const r=B.res[t],isCur=t===cur;
     return `<div class="bitem ${isCur?"cur":""} ${r||""}"><b>${k+1}. ${esc(S.teams[t].n)}</b>${isCur?`<span class="row"><button class="okb" data-bok="${t}">✓ Richtig</button><button class="badb" data-bbad="${t}">✗ Falsch</button></span>`:`<span class="st">${r==="ok"?"richtig +"+eur(g):r==="bad"?"falsch −"+eur(g):"wartet"}</span>`}</div>`;
@@ -683,7 +690,7 @@ function broadcast(){
     st={ph:S.phase,r:S.r,n:R.length,c:r.c,d:r.d,teams:S.teams.map(t=>({n:t.n.slice(0,40),m:t.m})),bidder:S.bidder==null?-1:S.bidder,bid:S.bid,
       au:A?{open:!!A.open,high:A.high,leader:A.leader==null?-1:A.leader,endsS:A.ends+off,id:A.id||""}:null,
       q:S.phase==="question"?r.q:"",
-      qEndsS:S.phase==="question"&&S.qEnds?S.qEnds+off:0,
+      qEndsS:S.phase==="question"&&S.qEnds?S.qEnds+off:0,qReadS:S.phase==="question"&&S.qRead?S.qRead+off:0,
       buzz:S.phase==="steal"&&S.buzz?{id:S.buzz.id,order:S.buzz.order.length?S.buzz.order:[-1],res:S.buzz.order.map(t=>S.buzz.res[t]||"-"),g:stealGain()}:null,res:S.phase==="result"?$("rHead").textContent+" "+$("rText").textContent:"",
       at:firebase.database.ServerValue.TIMESTAMP};
   }
@@ -712,7 +719,7 @@ function closeAuction(){
   if(A.leader!=null){
     S.bidder=A.leader;S.bid=A.high;
     const r0=S.r,id0=A.id;
-    setTimeout(()=>{if(S&&S.phase==="teaser"&&S.r===r0&&S.au&&S.au.id===id0&&!S.au.open&&S.bidder!=null){S.phase="question";save();render()}},1800);
+    setTimeout(()=>{if(S&&S.phase==="teaser"&&S.r===r0&&S.au&&S.au.id===id0&&!S.au.open&&S.bidder!=null){S.phase="question";S.qEnds=null;save();render()}},1800);
   }
   save();drawTeaser();broadcast();
 }
@@ -765,7 +772,7 @@ function initPlayer(c){
     if(v.bidder===-1)v.bidder=null;
     PS=v;drawPlayer();
   },()=>{$("pStatus").textContent="Kein Zugriff auf den Raum. Datenbank-Regeln prüfen."});
-  setInterval(()=>{if(PS&&PS.au&&PS.au.open)drawCount();const q=$("pQT");if(q&&PS&&PS.qEndsS){const l=Math.max(0,Math.ceil((PS.qEndsS-(Date.now()+off))/1000));q.textContent=l?l+" s":"Zeit!"}},250);
+  setInterval(()=>{if(PS&&PS.au&&PS.au.open)drawCount();const q=$("pQT");if(q&&PS&&PS.qEndsS){const n=Date.now()+off;if(PS.qReadS&&n<PS.qReadS){q.textContent="Lesen "+Math.ceil((PS.qReadS-n)/1000)+" s"}else{const l=Math.max(0,Math.ceil((PS.qEndsS-n)/1000));q.textContent=l?l+" s":"Zeit!"}}},250);
 }
 function drawCount(){const el=$("pCount");if(!el)return;const l=Math.max(0,Math.ceil((PS.au.endsS-(Date.now()+off))/1000));el.textContent=l+" s"}
 function drawPlayer(){
